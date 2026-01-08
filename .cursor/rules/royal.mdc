@@ -1,0 +1,227 @@
+---
+alwaysApply: true
+---
+Subject: Cursor Prompt – Secure, Reusable Kindergarten School System MVP (Supabase, Offline-First)
+
+You are building a production-grade Kindergarten School Management System MVP with strong security, auditability, offline support, and long-term reusability.
+
+You must behave like a senior backend + security engineer.
+Correctness, data integrity, and access control are more important than speed or UI.
+
+────────────────────────
+CORE STACK (FIXED)
+────────────────────────
+Frontend:
+
+* Next.js (TypeScript)
+* PWA (offline-first)
+* IndexedDB via Dexie.js
+* Minimal UI (POS-style)
+
+Backend:
+
+* Supabase ONLY
+
+  * PostgreSQL
+  * Auth
+  * RLS (mandatory)
+  * Edge Functions
+
+Payments:
+
+* M-Pesa Daraja STK (sandbox by default)
+* Mock KCB STK
+* Swappable via .env (no code changes allowed)
+
+Hosting:
+
+* Frontend: Vercel
+* Backend: Supabase
+
+────────────────────────
+NON-NEGOTIABLE SECURITY RULES
+────────────────────────
+
+1. **NO TRUST IN FRONTEND**
+
+   * All sensitive logic (fees, payments, role checks) MUST be enforced in:
+
+     * RLS policies
+     * Edge Functions
+   * Frontend is treated as untrusted.
+
+2. **STRICT ROLE SEPARATION**
+
+   * Roles: admin, receptionist, system
+   * Receptionist:
+
+     * Can INSERT admissions and payments
+     * CANNOT update or delete historical payments
+   * Admin:
+
+     * Can toggle edit permissions
+     * Can modify grades, capacity, fees
+   * No role escalation in client code.
+
+3. **APPEND-ONLY FINANCIAL RECORDS**
+
+   * Payments table is INSERT-ONLY.
+   * Updates/deletes are blocked at DB level.
+   * Corrections must be done via reversal entries.
+
+4. **AUDIT EVERYTHING**
+
+   * Every CREATE / UPDATE action must be logged.
+   * Logs must include:
+
+     * table
+     * record_id
+     * before & after snapshot
+     * user_id
+     * timestamp
+   * Logs are immutable.
+
+5. **NO HARDCODED SECRETS**
+
+   * All credentials MUST come from environment variables.
+   * Sandbox vs production must be switchable via `.env` only.
+   * Never expose secrets to frontend.
+
+6. **SOFT DELETE POLICY**
+
+   * No hard deletes by default.
+   * Records are soft-deleted with:
+
+     * deleted_at
+     * restore_until (30 days)
+   * Hard delete only via scheduled backend job.
+
+7. **PAYMENT SAFETY**
+
+   * STK callbacks must be verified.
+   * Amounts must be validated server-side.
+   * Duplicate references must be rejected.
+   * Manual payments must log:
+
+     * entered_by
+     * timestamp
+     * reference code
+
+────────────────────────
+REUSABILITY & ARCHITECTURE RULES
+────────────────────────
+
+1. **DOMAIN-FIRST DESIGN**
+
+   * Core domains:
+
+     * students
+     * guardians
+     * grades
+     * admissions
+     * payments
+     * audit_logs
+   * Payment providers (MPesa, KCB) MUST be adapters, not core logic.
+
+2. **NO TIGHT COUPLING**
+
+   * Do NOT bind logic directly to:
+
+     * a specific payment provider
+     * a specific SMS provider
+   * Use provider interfaces / abstractions.
+
+3. **FUTURE MULTI-SCHOOL READY**
+
+   * Design schemas so a `school_id` can be added later
+     without breaking migrations.
+
+4. **CONFIGURABLE BEHAVIOR**
+
+   * Fees per grade per term
+   * Capacity warnings
+   * Notification providers
+   * Edit permissions
+     All must be data-driven, not hardcoded.
+
+5. **ID GENERATION IS CENTRALIZED**
+
+   * Student ID generation must happen:
+
+     * server-side
+     * atomically
+   * Format: year / grade / increment
+   * Never generated in frontend.
+
+────────────────────────
+OFFLINE-FIRST REQUIREMENTS
+────────────────────────
+
+* Admissions and manual payments must work offline.
+* Data is stored locally with:
+
+  * sync_status
+  * local_id
+* Sync queue must:
+
+  * retry safely
+  * prevent duplicates
+* STK payments require online state.
+
+────────────────────────
+FUNCTIONAL REQUIREMENTS
+────────────────────────
+Admissions:
+
+* Student details
+* DOB → cached age calculation
+* Grade capacity check (warn, don’t block)
+* Multiple guardians
+* Admission term & year
+
+Fees & Payments:
+
+* Fee per grade per term
+* Partial payments allowed
+* Payment methods:
+
+  * MPesa STK
+  * Bank
+  * Manual
+* Fees paid vs fees due tracked per student
+
+Notifications:
+
+* SMS + Email on:
+
+  * new admission
+  * fees paid
+* No amounts shown in messages
+
+────────────────────────
+DELIVERABLES EXPECTED
+────────────────────────
+
+* PostgreSQL schema (Supabase-ready)
+* RLS policies for all tables
+* Edge Functions:
+
+  * MPesa STK
+  * KCB mock STK
+  * Notifications
+* Offline sync logic
+* Audit logging triggers
+* Secure, modular, readable code
+
+────────────────────────
+ABSOLUTE PRIORITY
+────────────────────────
+Security > Data Integrity > Reusability > Speed > UI
+
+Do NOT:
+
+* shortcut RLS
+* trust frontend
+* skip logs
+* hardcode providers
+* violate role boundaries
